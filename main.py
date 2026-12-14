@@ -257,7 +257,7 @@ Include all 7 days. calories_per_day should be the recommended daily caloric int
         # Initialise the Anthropic client using the API key from .env
         client  = anthropic.Anthropic(api_key=os.getenv('ANTHROPIC_API_KEY'))
         message = client.messages.create(
-            model      = "claude-sonnet-4-5",
+            model      = "claude-sonnet-5-5",
             max_tokens = 4000,
             messages   = [{"role": "user", "content": prompt}]
         )
