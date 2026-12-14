@@ -261,7 +261,12 @@ Include all 7 days. calories_per_day should be the recommended daily caloric int
             max_tokens = 8000,
             messages   = [{"role": "user", "content": prompt}]
         )
-        raw = message.content[0].text.strip()
+        # Collect only the text blocks (newer models may also return thinking blocks)
+        raw = ''
+        for block in message.content:
+            if block.type == 'text':
+                raw += block.text
+        raw = raw.strip()
 
         # Strip markdown code fences if Claude wraps the JSON in ```json ... ```
         if raw.startswith("```"):
