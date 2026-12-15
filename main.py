@@ -190,6 +190,12 @@ CUISINES = [
     'Moroccan', 'Vietnamese', 'Scandinavian', 'Caribbean'
 ]
 
+# For the Mediterranean diet, inspiration comes only from Mediterranean cuisines
+MEDITERRANEAN_CUISINES = [
+    'Greek', 'Italian', 'Spanish', 'Turkish', 'Lebanese', 'Moroccan',
+    'Provencal French', 'Cypriot', 'Croatian', 'Tunisian'
+]
+
 
 def call_claude(user, diet, goal, activity, weight, changes=None, previous_plan=None):
     """
@@ -235,9 +241,11 @@ def call_claude(user, diet, goal, activity, weight, changes=None, previous_plan=
 
     # New plans only: ask for variety, with a few random cuisines for inspiration
     if not previous_plan:
-        inspiration = ', '.join(random.sample(CUISINES, 3))
+        pool = MEDITERRANEAN_CUISINES if diet == 'mediterranean' else CUISINES
+        inspiration = ', '.join(random.sample(pool, 3))
         prompt += (
-            f"\nFor variety, draw inspiration this week from these cuisines: {inspiration}.\n"
+            f"\nFor variety, draw inspiration this week from these cuisines: {inspiration}. "
+            "The diet preference always comes first.\n"
             "Do not repeat the same meal within the week; vary proteins, grains and vegetables day to day.\n"
         )
 
