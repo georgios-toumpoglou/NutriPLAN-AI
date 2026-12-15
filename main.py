@@ -6,6 +6,7 @@ Core Flask application: configuration, routes, and Anthropic API integration.
 import os
 import anthropic
 import json
+import random
 from dotenv import load_dotenv
 from flask import Flask, render_template, redirect, url_for, flash, session, request
 from flask_wtf.csrf import CSRFProtect
@@ -145,18 +146,6 @@ def logout():
     return redirect(url_for('index'))
 
 
-@app.route('/dashboard')
-def dashboard():
-    """
-    Dashboard route — reserved for future use.
-    Currently redirects authenticated users elsewhere.
-    """
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
-    user = User.query.get(session['user_id'])
-    return render_template('dashboard.html', user=user)
-
-
 @app.route('/generate-plan', methods=['GET', 'POST'])
 def generate_plan():
     """
@@ -194,7 +183,15 @@ def generate_plan():
     return render_template('generate_plan.html')
 
 
-def call_claude(user, diet, goal, activity, weight, changes=None):
+# Cuisines used to add variety: each new plan picks a few at random
+CUISINES = [
+    'Greek', 'Italian', 'Spanish', 'Middle Eastern', 'Turkish', 'Indian',
+    'Japanese', 'Thai', 'Chinese', 'Korean', 'Mexican', 'French',
+    'Moroccan', 'Vietnamese', 'Scandinavian', 'Caribbean'
+]
+
+
+def call_claude(user, diet, goal, activity, weight, changes=None, previous_plan=None):
     """
     Call the Anthropic Claude API to generate a 7-day meal plan.
 
@@ -202,8 +199,9 @@ def call_claude(user, diet, goal, activity, weight, changes=None):
     weight, goal, diet preference, activity level) and requests a strictly
     formatted JSON response.
 
-    If 'changes' is provided (Regenerate flow), the prompt instructs Claude
-    to modify the previous plan accordingly.
+    If 'changes' and 'previous_plan' are provided (Regenerate flow), the previous
+    plan is sent back as Claude's earlier answer, so Claude edits that exact plan
+    instead of creating a brand new one.
 
     Returns a parsed Python dict on success, or None on failure.
     """
@@ -231,9 +229,17 @@ def call_claude(user, diet, goal, activity, weight, changes=None):
 - Diet preference: {diet}
 - Activity level: {activity_map.get(activity, activity)}
 """
-    # If this is a Regenerate request, append the user's requested changes
-    if changes:
-        prompt += f"\nModify the previous plan with these changes: {changes}\n"
+    # Regenerate without a previous plan (fallback): just mention the changes
+    if changes and not previous_plan:
+        prompt += f"\nTake these requests into account: {changes}\n"
+
+    # New plans only: ask for variety, with a few random cuisines for inspiration
+    if not previous_plan:
+        inspiration = ', '.join(random.sample(CUISINES, 3))
+        prompt += (
+            f"\nFor variety, draw inspiration this week from these cuisines: {inspiration}.\n"
+            "Do not repeat the same meal within the week; vary proteins, grains and vegetables day to day.\n"
+        )
 
     # Strict JSON format instruction — prevents markdown or explanation in response
     prompt += """
@@ -254,12 +260,26 @@ Return ONLY a valid JSON object (no markdown, no explanation) in this exact form
 Include all 7 days. calories_per_day should be the recommended daily caloric intake based on the user's profile and goal."""
 
     try:
+        # Regenerate: send the conversation so far, so Claude edits ITS previous plan
+        if changes and previous_plan:
+            messages = [
+                {"role": "user",      "content": prompt},
+                {"role": "assistant", "content": json.dumps(previous_plan)},
+                {"role": "user",      "content": (
+                    f"Please update this plan with these changes: {changes}\n"
+                    "Keep every meal that these changes do not affect exactly as it is. "
+                    "Return the FULL 7-day plan in the same JSON format, and nothing else."
+                )},
+            ]
+        else:
+            messages = [{"role": "user", "content": prompt}]
+
         # Initialise the Anthropic client using the API key from .env
         client  = anthropic.Anthropic(api_key=os.getenv('ANTHROPIC_API_KEY'))
         message = client.messages.create(
             model      = "claude-sonnet-5-5",
             max_tokens = 8000,
-            messages   = [{"role": "user", "content": prompt}]
+            messages   = messages
         )
         # Collect only the text blocks (newer models may also return thinking blocks)
         raw = ''
@@ -315,7 +335,8 @@ def regenerate():
         params.get('goal', 'keep'),
         params.get('activity', 'moderate'),
         params.get('weight', '70'),
-        changes=changes
+        changes=changes,
+        previous_plan=session.get('current_plan')
     )
     if plan:
         session['current_plan'] = plan
