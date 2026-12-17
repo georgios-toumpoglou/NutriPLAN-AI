@@ -27,7 +27,7 @@ The app builds a prompt from the user's profile and choices and sends it to the 
 
 ## Tech stack
 
-- **Backend:** Python 3.11, Flask, Flask-SQLAlchemy, Flask-Login, Flask-WTF
+- **Backend:** Python 3.11, Flask, Flask-SQLAlchemy, Flask-WTF
 - **AI:** Anthropic Claude API
 - **Frontend:** HTML, CSS, JavaScript, Bootstrap 5
 - **Database:** PostgreSQL on Supabase (production), SQLite (local development)
